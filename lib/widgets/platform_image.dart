@@ -1,2 +1,1 @@
-export 'platform_image_web.dart'
-    if (dart.library.io) 'platform_image_io.dart';
+export 'platform_image_web.dart' if (dart.library.io) 'platform_image_io.dart';

@@ -14,10 +14,5 @@ Widget buildPlatformImage(
   double? height,
   BoxFit fit = BoxFit.cover,
 }) {
-  return Image.file(
-    File(path),
-    width: width,
-    height: height,
-    fit: fit,
-  );
+  return Image.file(File(path), width: width, height: height, fit: fit);
 }
