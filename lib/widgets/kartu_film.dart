@@ -1,9 +1,8 @@
 /// Widget reusable untuk menampilkan kartu film dan poster film dengan Hero animation.
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:my_movie_list/controllers/film_controller.dart';
 import 'package:my_movie_list/models/film.dart';
+import 'package:my_movie_list/widgets/platform_image.dart';
 
 /// Widget poster film yang menampilkan foto dari [posterPath] atau placeholder bertema genre.
 class PosterFilm extends StatelessWidget {
@@ -25,16 +24,13 @@ class PosterFilm extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Color genreColor = FilmController.warnaGenre(film.genre);
-    final bool hasFile =
-        film.posterPath != null &&
-        film.posterPath!.isNotEmpty &&
-        File(film.posterPath!).existsSync();
+    final bool hasFile = posterPathExists(film.posterPath);
 
     final Widget content = ClipRRect(
       borderRadius: BorderRadius.circular(borderRadius),
       child: hasFile
-          ? Image.file(
-              File(film.posterPath!),
+          ? buildPlatformImage(
+              film.posterPath!,
               width: width,
               height: height,
               fit: BoxFit.cover,
