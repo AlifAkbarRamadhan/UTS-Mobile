@@ -1,117 +1,74 @@
-# MyMovieList
+# MyMovieList — TUBES UAS Pemrograman Perangkat Bergerak (Modul 11–14)
 
-Aplikasi katalog film pribadi berbasis Flutter untuk mencatat, menilai, mengelola, dan mendokumentasikan poster film yang sudah atau ingin ditonton. Dibuat untuk memenuhi tugas **UTS Take-Home Pemrograman Perangkat Bergerak (PPB) 2026/2027 - Fakultas Informatika, Telkom University**.
+**MyMovieList** adalah aplikasi Flutter untuk mencatat katalog film yang telah ditonton, mengelola rekomendasi film dari REST API, berbagi agenda/catatan nonton bareng (nobar) secara *real-time*, serta memilih lokasi bioskop/tempat menonton melalui peta OpenStreetMap.
 
-## Identitas Mahasiswa
+---
 
-- **Nama**: `[Isi Nama Lengkap Anda]`
-- **NIM**: `[Isi NIM Anda]`
-- **Kelas**: `[Isi Kelas Anda]`
-- **Mata Kuliah**: Pemrograman Perangkat Bergerak (PPB)
+## Deskripsi Singkat Aplikasi (UTS & Fitur Baru UAS)
 
-## Fitur Utama
+### Fitur UTS yang Dipertahankan
+- **Beranda**: Ringkasan statistik film (total film, rata-rata rating, genre terbanyak) dan daftar 3 film terbaru, serta akses ke halaman **Profil & Pengaturan** (biodata dan mode gelap/terang).
+- **Daftar Film**: Pencarian judul secara reaktif, filter genre, pengurutan (tanggal, rating, judul), detail film, dan pengambilan poster menggunakan kamera.
 
-1. **Fungsi Statistik Dart & Unit Test (Modul 3)**
-   - `hitungRataRating(List<Film>)` (mengembalikan `0.0` untuk list kosong, pembulatan 2 desimal)
-   - `genreTerbanyak(List<Film>)` (menggunakan `Map`, mengembalikan `"Belum ada"` untuk list kosong)
-   - `filterFavorit(List<Film>, double minRating)` (menggunakan `.where()` dan urut descending)
-   - Dilengkapi 8 unit test di `test/statistik_test.dart`.
-2. **UI Multi-Page & Bottom Navigation (Modul 4-5)**
-   - 3 Tab (`Beranda`, `Daftar Film`, `Profil`) menggunakan `IndexedStack` agar state tiap tab tetap terjaga.
-   - Tab Beranda memakai `Stack` layout (header gradient + Card statistik tumpang tindih reaktif) + `ListView` horizontal 3 film terbaru.
-   - Tab Profil berisi form biodata (Nama Lengkap, NIM, Kelas, Email) dengan icon prefix + tombol Simpan.
-3. **Form, Dialog, Snackbar & Validasi (Modul 6)**
-   - FAB di tab Daftar Film menampilkan Snackbar `"Mau tambah film?"` dengan action `"TAMBAH"`.
-   - Dialog Form berisi TextField Judul, TextField Catatan (`maxLines: 3`), Dropdown Genre (5 pilihan), Slider Rating (`0.0–10.0`, step `0.5`, `divisions: 20`), dan DatePicker Tanggal Tonton.
-   - Validasi judul minimal 2 karakter dengan pesan error inline dan `Get.snackbar`.
-4. **CRUD, Navigasi & Struktur Multi-file (Modul 7)**
-   - `onTap`: Halaman Detail Film (poster/placeholder, judul, chip genre berwarna, rating bintang, tanggal, catatan di Card).
-   - `onLongPress`: Halaman Edit Film (form pre-filled + tombol `BATAL` dan `PERBARUI`).
-   - `onDoubleTap`: Dialog konfirmasi hapus `"Hapus film [judul]?"`.
-5. **State Management GetX (Modul 9)**
-   - `GetMaterialApp`, `FilmController extends GetxController`, `Get.put()` di `main.dart`, `Get.find()` di halaman.
-   - Reaktif penuh menggunakan `Obx` tanpa `setState` untuk data film.
-   - Semua navigasi menggunakan `Get.to()` dan `Get.back()`.
-   - Notifikasi `Get.snackbar` dengan warna berbeda untuk aksi tambah, edit, hapus, validasi error, poster, dan profil.
-6. **Integrasi Kamera (Modul 10)**
-   - Preview kamera belakang (default), tombol Switch Camera (depan/belakang tanpa restart), tombol Capture, thumbnail `60x60` di pojok kanan atas, `ModalBottomSheet` preview full-size + tombol `Close` dan `"Gunakan Foto Ini"`.
-7. **Fitur Bonus**
-   - Hero Animation pada poster film (`KartuFilm` → `FilmDetailPage`)
-   - Search Bar reaktif berdasarkan judul film
-   - Dark Mode Toggle menggunakan GetX di tab Profil
-   - Opsi Sort berdasarkan Tanggal, Rating, atau Judul (asc/desc)
-   - Indikator Loading saat menyimpan/memperbarui data
-   - Empty State ilustratif
-   - CI/CD GitHub Actions (`flutter analyze` + `flutter test`)
+### Fitur Baru UAS (Modul 11–14)
+1. **Penyimpanan Lokal SQLite (Modul 11)** pada katalog film dan daftar lokasi bioskop.
+2. **Integrasi REST API `mockapi.io` (Modul 12)** untuk daftar rekomendasi film.
+3. **Cloud Firestore Real-Time (Modul 13)** untuk catatan dan agenda nobar komunitas.
+4. **Pemilihan Lokasi OpenStreetMap (Modul 14)** yang terhubung ke data film (SQLite) dan catatan nobar (Firestore).
 
-## Tech Stack
+---
 
-- **Framework**: Flutter (Material 3)
-- **Bahasa**: Dart
-- **State Management & Routing**: `get` (GetX)
-- **Kamera**: `camera`
-- **Testing**: `flutter_test`
+## Implementasi Tiap Soal
 
-## Struktur Folder
+### Soal 1 — Modul 11: Data Storage Part 1 (SQLite)
+- **Implementasi Kode**:
+  - `lib/helpers/database_helper.dart` (`DatabaseHelper`) menyediakan fungsi `db()`, `createTable()`, `addItem()`, `readItem()`, `updateItem()`, dan `deleteItem()` untuk tabel `films`.
+  - `lib/controllers/film_controller.dart` menghubungkan state reaktif GetX dengan operasi CRUD SQLite sehingga data tetap tersimpan setelah aplikasi ditutup.
+  - `lib/pages/film_list_page.dart` dan `lib/widgets/kartu_film.dart` menyediakan form `ModalBottomSheet` yang sama untuk tambah dan edit (terisi data sebelumnya saat edit), serta dialog konfirmasi sebelum menghapus data berdasarkan `id`.
+- **Tangkapan Layar**:
+  - *(Tambahkan screenshot halaman Daftar Film, ModalBottomSheet Edit, dan Dialog Konfirmasi Hapus di sini)*
 
-```text
-lib/
-├── main.dart
-├── models/
-│   └── film.dart
-├── controllers/
-│   └── film_controller.dart
-├── pages/
-│   ├── home_page.dart
-│   ├── beranda_page.dart
-│   ├── film_list_page.dart
-│   ├── profil_page.dart
-│   ├── film_detail_page.dart
-│   ├── film_edit_page.dart
-│   └── kamera_page.dart
-├── utils/
-│   └── statistik.dart
-└── widgets/
-    ├── kartu_film.dart
-    └── chip_filter.dart
-test/
-├── statistik_test.dart
-└── widget_test.dart
-```
+### Soal 2 — Modul 12: Data Storage Part 2 (HTTP)
+- **Implementasi Kode**:
+  - `lib/models/rekomendasi_film.dart` mendefinisikan model `RekomendasiFilm` (`id`, `judul`, `genre`, `tahun`, `alasan`).
+  - `lib/controllers/http_controller.dart` (`HttpController`) mengelola `GET`, `POST`, `PUT`, dan `DELETE` ke resource `rekomendasi_film` pada `mockapi.io`, serta menolak semua respons dengan status selain `2xx`.
+  - `lib/pages/rekomendasi_api_page.dart` menampilkan data dengan `ListView.builder`, menangani kondisi *loading*, *error*, dan *empty*, serta menyediakan form `TextField` untuk tambah/edit dan dialog konfirmasi hapus.
+- **Tangkapan Layar**:
+  - *(Tambahkan screenshot halaman Rekomendasi API saat loading/error/berisi data di sini)*
 
-## Screenshot Aplikasi
+### Soal 3 — Modul 13: Firebase (Cloud Firestore)
+- **Implementasi Kode**:
+  - `lib/models/catatan_nobar.dart` mendefinisikan model `CatatanNobar` untuk koleksi `catatan_nobar`.
+  - `lib/controllers/firestore_controller.dart` (`FirestoreController`) menyediakan `streamCatatan()`, `tambahCatatan()`, `updateCatatan()`, dan `deleteCatatan()`.
+  - `lib/pages/komunitas_firestore_page.dart` menggunakan `StreamBuilder` untuk menampilkan pembaruan data secara *real-time* tanpa reload manual, dilengkapi `ModalBottomSheet` untuk edit dan dialog konfirmasi untuk hapus.
+- **Tangkapan Layar**:
+  - *(Tambahkan screenshot halaman Komunitas Nobar dan Console Firestore di sini)*
 
-Simpan minimal 5 screenshot aplikasi yang berjalan di emulator ke folder `docs/screenshots/`:
+### Soal 4 — Modul 14: Maps & Place (OpenStreetMap)
+- **Implementasi Kode**:
+  - `lib/pages/lokasi_page.dart` menampilkan daftar lokasi tersimpan (`ListView`) dengan `FloatingActionButton` untuk membuka halaman peta.
+  - `lib/pages/pilih_lokasi_map_page.dart` menampilkan peta OpenStreetMap (`flutter_map`), marker seluruh lokasi yang telah ditambahkan, serta mengambil `address` (via Nominatim reverse geocoding), `latitude`, dan `longitude` ketika titik peta diketuk, lalu mengembalikannya via `Navigator.pop`.
+  - Data lokasi terhubung ke `Film` (disimpan di SQLite) dan `CatatanNobar` (disimpan di Firestore).
+- **Tangkapan Layar**:
+  - *(Tambahkan screenshot halaman Daftar Lokasi dan Peta OpenStreetMap di sini)*
 
-| Beranda | Daftar Film | Detail Film |
-| :---: | :---: | :---: |
-| ![Beranda](docs/screenshots/01_beranda.png) | ![Daftar Film](docs/screenshots/02_daftar_film.png) | ![Detail Film](docs/screenshots/03_detail_film.png) |
+---
 
-| Form Tambah / Edit | Kamera Poster | Profil & Dark Mode |
-| :---: | :---: | :---: |
-| ![Form](docs/screenshots/04_form_film.png) | ![Kamera](docs/screenshots/05_kamera.png) | ![Profil](docs/screenshots/06_profil.png) |
+## Justifikasi Pembagian Penyimpanan Data
 
-## Cara Menjalankan Aplikasi
+| Penyimpanan | Data yang Disimpan | Alasan Pemilihan |
+|---|---|---|
+| **SQLite** | Katalog Film Pribadi & Daftar Lokasi Tersimpan | Data bersifat personal milik pengguna dan perlu selalu tersedia secara *offline* dengan akses cepat di perangkat lokal. |
+| **mockapi.io (REST API)** | Rekomendasi Film | Data bersifat katalog referensi eksternal dari server yang diambil dan diperbarui melalui protokol HTTP standar. |
+| **Cloud Firestore** | Catatan & Agenda Nobar Komunitas | Data perlu dibagikan dan disinkronkan secara *real-time* antar pengguna sehingga membutuhkan basis data *cloud* dengan dukungan *stream* langsung. |
 
-```bash
-# 1. Masuk ke folder project
-cd "UTS Mobile"
+---
 
-# 2. Install dependencies
-flutter pub get
+## Kendala yang Dihadapi dan Solusinya
 
-# 3. Jalankan analisis kode dan unit test
-flutter analyze
-flutter test
-
-# 4. Jalankan aplikasi di emulator / perangkat
-flutter run
-```
-
-## Credit & Referensi
-
-- [Flutter Official Documentation](https://docs.flutter.dev/)
-- [Dart Language Documentation](https://dart.dev/guides)
-- [GetX Package Documentation (pub.dev)](https://pub.dev/packages/get)
-- [Camera Package Documentation (pub.dev)](https://pub.dev/packages/camera)
-- Modul Praktikum Pemrograman Perangkat Bergerak (Modul 3–10) - Fakultas Informatika, Telkom University
+1. **Sinkronisasi Keamanan Berkas Konfigurasi Firebase**:
+   - *Kendala*: Berkas `google-services.json` dan `.env` tidak boleh diunggah ke repositori GitHub publik.
+   - *Solusi*: Menambahkan `google-services.json` dan `.env` ke dalam `.gitignore` serta menerapkan plugin `com.google.gms.google-services` secara kondisional di `android/app/build.gradle.kts` saat berkas tersedia secara lokal.
+2. **Reverse Geocoding OpenStreetMap saat Koneksi Terbatas**:
+   - *Kendala*: Permintaan alamat ke Nominatim dapat mengalami *timeout* atau *rate limit*.
+   - *Solusi*: Menambahkan batas waktu (`timeout`) dan mekanisme *fallback* ke string koordinat `latitude, longitude` agar pemilihan lokasi tetap berjalan lancar.

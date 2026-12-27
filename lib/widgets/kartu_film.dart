@@ -67,6 +67,8 @@ class KartuFilm extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onLongPress;
   final VoidCallback onDoubleTap;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
   const KartuFilm({
     super.key,
@@ -74,6 +76,8 @@ class KartuFilm extends StatelessWidget {
     required this.onTap,
     required this.onLongPress,
     required this.onDoubleTap,
+    this.onEdit,
+    this.onDelete,
   });
 
   @override
@@ -200,6 +204,63 @@ class KartuFilm extends StatelessWidget {
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
+                      ),
+                    ],
+                    if (film.lokasiAlamat != null &&
+                        film.lokasiAlamat!.trim().isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.location_on_outlined,
+                            size: 14,
+                            color: theme.colorScheme.primary,
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              film.lokasiAlamat!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: theme.colorScheme.primary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    if (onEdit != null || onDelete != null) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          if (onEdit != null)
+                            TextButton.icon(
+                              onPressed: onEdit,
+                              icon: const Icon(Icons.edit_outlined, size: 16),
+                              label: const Text('Edit'),
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            ),
+                          if (onDelete != null)
+                            TextButton.icon(
+                              onPressed: onDelete,
+                              icon: Icon(
+                                Icons.delete_outline,
+                                size: 16,
+                                color: Colors.red.shade700,
+                              ),
+                              label: Text(
+                                'Delete',
+                                style: TextStyle(color: Colors.red.shade700),
+                              ),
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            ),
+                        ],
                       ),
                     ],
                   ],
