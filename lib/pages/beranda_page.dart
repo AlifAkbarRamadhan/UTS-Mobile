@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:my_movie_list/controllers/film_controller.dart';
 import 'package:my_movie_list/models/film.dart';
 import 'package:my_movie_list/pages/film_detail_page.dart';
+import 'package:my_movie_list/pages/profil_page.dart';
 import 'package:my_movie_list/utils/statistik.dart';
 import 'package:my_movie_list/widgets/kartu_film.dart';
 
@@ -61,6 +62,14 @@ class BerandaPage extends StatelessWidget {
                                 color: colorScheme.onPrimary,
                                 fontWeight: FontWeight.bold,
                               ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Profil & Pengaturan',
+                            onPressed: () => Get.to(() => const ProfilPage()),
+                            icon: Icon(
+                              Icons.person_outline_rounded,
+                              color: colorScheme.onPrimary,
                             ),
                           ),
                         ],

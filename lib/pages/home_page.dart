@@ -1,9 +1,11 @@
-/// Halaman utama dengan Bottom Navigation 3 tab dan IndexedStack agar state tiap tab tetap terjaga.
+/// Halaman utama dengan Bottom Navigation 5 tab (Beranda, Daftar Film, Rekomendasi API, Komunitas, Lokasi).
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:my_movie_list/pages/beranda_page.dart';
 import 'package:my_movie_list/pages/film_list_page.dart';
-import 'package:my_movie_list/pages/profil_page.dart';
+import 'package:my_movie_list/pages/komunitas_firestore_page.dart';
+import 'package:my_movie_list/pages/lokasi_page.dart';
+import 'package:my_movie_list/pages/rekomendasi_api_page.dart';
 
 class HomePage extends StatelessWidget {
   HomePage({super.key});
@@ -13,7 +15,9 @@ class HomePage extends StatelessWidget {
   final List<Widget> _pages = const [
     BerandaPage(),
     FilmListPage(),
-    ProfilPage(),
+    RekomendasiApiPage(),
+    KomunitasFirestorePage(),
+    LokasiPage(),
   ];
 
   @override
@@ -33,12 +37,22 @@ class HomePage extends StatelessWidget {
             NavigationDestination(
               icon: Icon(Icons.movie_outlined),
               selectedIcon: Icon(Icons.movie_rounded),
-              label: 'Daftar Film',
+              label: 'Film',
             ),
             NavigationDestination(
-              icon: Icon(Icons.person_outline),
-              selectedIcon: Icon(Icons.person_rounded),
-              label: 'Profil',
+              icon: Icon(Icons.public_outlined),
+              selectedIcon: Icon(Icons.public),
+              label: 'API',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.forum_outlined),
+              selectedIcon: Icon(Icons.forum),
+              label: 'Nobar',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.map_outlined),
+              selectedIcon: Icon(Icons.map),
+              label: 'Lokasi',
             ),
           ],
         ),

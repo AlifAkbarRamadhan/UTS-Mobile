@@ -1,6 +1,7 @@
 /// GetX Controller utama untuk mengelola state katalog film, filter, pencarian, pengurutan, tema, dan profil.
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:my_movie_list/helpers/database_helper.dart';
 import 'package:my_movie_list/models/film.dart';
 import 'package:my_movie_list/utils/statistik.dart';
 
@@ -44,53 +45,18 @@ class FilmController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    _muatDataAwal();
+    muatDariDatabase();
   }
 
-  /// Mengisi data awal katalog film melalui controller agar tidak hardcoded di UI.
-  void _muatDataAwal() {
-    daftarFilm.assignAll([
-      Film(
-        id: 'film-1',
-        judul: 'Interstellar',
-        genre: 'Sci-Fi',
-        rating: 9.5,
-        tglTonton: DateTime(2026, 10, 12),
-        catatan: 'Visual luar angkasa dan musik Hans Zimmer sangat epik.',
-      ),
-      Film(
-        id: 'film-2',
-        judul: 'The Dark Knight',
-        genre: 'Action',
-        rating: 9.0,
-        tglTonton: DateTime(2026, 10, 18),
-        catatan: 'Akting Joker legendaris dengan alur cerita penuh ketegangan.',
-      ),
-      Film(
-        id: 'film-3',
-        judul: 'Parasite',
-        genre: 'Drama',
-        rating: 8.5,
-        tglTonton: DateTime(2026, 10, 25),
-        catatan: 'Kritik sosial yang tajam dengan plot twist tak terduga.',
-      ),
-      Film(
-        id: 'film-4',
-        judul: 'Agak Laen',
-        genre: 'Comedy',
-        rating: 8.0,
-        tglTonton: DateTime(2026, 11, 2),
-        catatan: 'Komedi segar tentang rumah hantu yang penuh kekacauan.',
-      ),
-      Film(
-        id: 'film-5',
-        judul: 'A Quiet Place',
-        genre: 'Horror',
-        rating: 8.0,
-        tglTonton: DateTime(2026, 11, 10),
-        catatan: 'Ketegangan luar biasa dengan dialog yang sangat minimal.',
-      ),
-    ]);
+  /// Memuat seluruh data film dari SQLite melalui [DatabaseHelper].
+  Future<void> muatDariDatabase() async {
+    isLoading.value = true;
+    try {
+      final List<Film> items = await DatabaseHelper.instance.readItem();
+      daftarFilm.assignAll(items);
+    } finally {
+      isLoading.value = false;
+    }
   }
 
   /// Mengembalikan daftar film hasil filter genre, pencarian, dan pengurutan.
@@ -145,16 +111,15 @@ class FilmController extends GetxController {
     return null;
   }
 
-  /// Menambahkan film baru ke daftar film dan menampilkan notifikasi sukses hijau.
+  /// Menambahkan film baru ke SQLite, memperbarui list reaktif, dan menampilkan notifikasi sukses hijau.
   Future<void> tambahFilm(Film film) async {
     isLoading.value = true;
-    await Future<void>.delayed(const Duration(milliseconds: 150));
-    daftarFilm.insert(0, film);
-    isLoading.value = false;
+    await DatabaseHelper.instance.addItem(film);
+    await muatDariDatabase();
 
     Get.snackbar(
       'Film Ditambahkan',
-      '"${film.judul}" berhasil ditambahkan ke katalog.',
+      '"${film.judul}" berhasil disimpan ke SQLite.',
       backgroundColor: Colors.green.shade600,
       colorText: Colors.white,
       snackPosition: SnackPosition.BOTTOM,
@@ -163,16 +128,11 @@ class FilmController extends GetxController {
     );
   }
 
-  /// Memperbarui data film yang sudah ada dan menampilkan notifikasi sukses biru.
+  /// Memperbarui data film di SQLite berdasarkan ID dan menampilkan notifikasi sukses biru.
   Future<void> updateFilm(Film filmBaru) async {
     isLoading.value = true;
-    await Future<void>.delayed(const Duration(milliseconds: 150));
-    final int index = daftarFilm.indexWhere((f) => f.id == filmBaru.id);
-    if (index != -1) {
-      daftarFilm[index] = filmBaru;
-      daftarFilm.refresh();
-    }
-    isLoading.value = false;
+    await DatabaseHelper.instance.updateItem(filmBaru);
+    await muatDariDatabase();
 
     Get.snackbar(
       'Film Diperbarui',
@@ -185,10 +145,11 @@ class FilmController extends GetxController {
     );
   }
 
-  /// Menghapus film berdasarkan [id] dan menampilkan notifikasi oranye.
-  void hapusFilm(String id) {
+  /// Menghapus film berdasarkan [id] dari SQLite dan menampilkan notifikasi oranye.
+  Future<void> hapusFilm(String id) async {
     final Film? target = cariFilmById(id);
-    daftarFilm.removeWhere((f) => f.id == id);
+    await DatabaseHelper.instance.deleteItem(id);
+    await muatDariDatabase();
 
     Get.snackbar(
       'Film Dihapus',
@@ -201,15 +162,16 @@ class FilmController extends GetxController {
     );
   }
 
-  /// Menyimpan path foto poster hasil tangkapan kamera ke film terkait.
-  void setPosterPath(String id, String path) {
-    final int index = daftarFilm.indexWhere((f) => f.id == id);
-    if (index != -1) {
-      daftarFilm[index] = daftarFilm[index].copyWith(posterPath: path);
-      daftarFilm.refresh();
+  /// Menyimpan path foto poster hasil tangkapan kamera ke film terkait di SQLite.
+  Future<void> setPosterPath(String id, String path) async {
+    final Film? existing = cariFilmById(id);
+    if (existing != null) {
+      final Film updated = existing.copyWith(posterPath: path);
+      await DatabaseHelper.instance.updateItem(updated);
+      await muatDariDatabase();
       Get.snackbar(
         'Poster Diperbarui',
-        'Poster untuk "${daftarFilm[index].judul}" berhasil disimpan.',
+        'Poster untuk "${updated.judul}" berhasil disimpan.',
         backgroundColor: Colors.teal.shade600,
         colorText: Colors.white,
         snackPosition: SnackPosition.BOTTOM,

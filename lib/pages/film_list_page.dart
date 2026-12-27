@@ -2,9 +2,12 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:my_movie_list/controllers/film_controller.dart';
+import 'package:my_movie_list/controllers/lokasi_controller.dart';
 import 'package:my_movie_list/models/film.dart';
+import 'package:my_movie_list/models/lokasi_place.dart';
 import 'package:my_movie_list/pages/film_detail_page.dart';
 import 'package:my_movie_list/pages/film_edit_page.dart';
+import 'package:my_movie_list/pages/pilih_lokasi_map_page.dart';
 import 'package:my_movie_list/widgets/chip_filter.dart';
 import 'package:my_movie_list/widgets/kartu_film.dart';
 
@@ -39,14 +42,22 @@ class _FilmListPageState extends State<FilmListPage> {
           content: const Text('Mau tambah film?'),
           action: SnackBarAction(
             label: 'TAMBAH',
-            onPressed: _bukaDialogTambahFilm,
+            onPressed: () => _bukaFormFilm(),
           ),
         ),
       );
   }
 
-  void _bukaDialogTambahFilm() {
-    Get.dialog<void>(const _DialogTambahFilm(), barrierDismissible: false);
+  void _bukaFormFilm({Film? film}) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => _FormFilmBottomSheet(film: film),
+    );
   }
 
   void _konfirmasiHapus(Film film) {
@@ -189,6 +200,8 @@ class _FilmListPageState extends State<FilmListPage> {
                     onTap: () => Get.to(() => FilmDetailPage(filmId: film.id)),
                     onLongPress: () => Get.to(() => FilmEditPage(film: film)),
                     onDoubleTap: () => _konfirmasiHapus(film),
+                    onEdit: () => _bukaFormFilm(film: film),
+                    onDelete: () => _konfirmasiHapus(film),
                   );
                 },
               );
@@ -308,29 +321,44 @@ class _EmptyFilmState extends StatelessWidget {
   }
 }
 
-/// Dialog Form untuk menambah film baru dengan validasi judul minimal 2 karakter.
-class _DialogTambahFilm extends StatefulWidget {
-  const _DialogTambahFilm();
+/// ModalBottomSheet Form untuk menambah atau mengubah data film di SQLite.
+class _FormFilmBottomSheet extends StatefulWidget {
+  final Film? film;
+
+  const _FormFilmBottomSheet({this.film});
 
   @override
-  State<_DialogTambahFilm> createState() => _DialogTambahFilmState();
+  State<_FormFilmBottomSheet> createState() => _FormFilmBottomSheetState();
 }
 
-class _DialogTambahFilmState extends State<_DialogTambahFilm> {
+class _FormFilmBottomSheetState extends State<_FormFilmBottomSheet> {
   final FilmController _c = Get.find<FilmController>();
+  final LokasiController _lokasiC = Get.find<LokasiController>();
   late final TextEditingController _judulController;
   late final TextEditingController _catatanController;
 
-  final RxString _genreTerpilih = FilmController.daftarGenre.first.obs;
-  final RxDouble _rating = 7.5.obs;
-  final Rx<DateTime> _tglTonton = DateTime.now().obs;
+  late final RxString _genreTerpilih;
+  late final RxDouble _rating;
+  late final Rx<DateTime> _tglTonton;
   final RxnString _errorJudul = RxnString();
+  final RxnString _lokasiAlamat = RxnString();
+  final RxnDouble _lokasiLat = RxnDouble();
+  final RxnDouble _lokasiLng = RxnDouble();
+
+  bool get _isEdit => widget.film != null;
 
   @override
   void initState() {
     super.initState();
-    _judulController = TextEditingController();
-    _catatanController = TextEditingController();
+    final Film? f = widget.film;
+    _judulController = TextEditingController(text: f?.judul ?? '');
+    _catatanController = TextEditingController(text: f?.catatan ?? '');
+    _genreTerpilih = (f?.genre ?? FilmController.daftarGenre.first).obs;
+    _rating = (f?.rating ?? 7.5).obs;
+    _tglTonton = (f?.tglTonton ?? DateTime.now()).obs;
+    _lokasiAlamat.value = f?.lokasiAlamat;
+    _lokasiLat.value = f?.lokasiLat;
+    _lokasiLng.value = f?.lokasiLng;
   }
 
   @override
@@ -352,6 +380,40 @@ class _DialogTambahFilmState extends State<_DialogTambahFilm> {
     }
   }
 
+  Future<void> _pilihLokasiPeta() async {
+    final Map<String, dynamic>? result =
+        await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute<Map<String, dynamic>>(
+        builder: (_) => PilihLokasiMapPage(
+          existingLocations: _lokasiC.daftarLokasi.toList(),
+        ),
+      ),
+    );
+    if (result != null && mounted) {
+      final String address = (result['address'] as String?) ?? '';
+      final double lat = (result['latitude'] as num).toDouble();
+      final double lng = (result['longitude'] as num).toDouble();
+      final String nama = (result['nama'] as String?) ?? 'Lokasi Nonton';
+
+      _lokasiAlamat.value = address;
+      _lokasiLat.value = lat;
+      _lokasiLng.value = lng;
+
+      // Simpan juga ke daftar lokasi SQLite agar marker peta selalu lengkap.
+      await _lokasiC.tambahLokasi(
+        LokasiPlace(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          nama: nama,
+          address: address,
+          latitude: lat,
+          longitude: lng,
+          createdAt: DateTime.now(),
+        ),
+      );
+    }
+  }
+
   Future<void> _simpanFilm() async {
     final String judul = _judulController.text.trim();
     if (judul.length < 2) {
@@ -361,151 +423,212 @@ class _DialogTambahFilmState extends State<_DialogTambahFilm> {
     }
     _errorJudul.value = null;
 
-    final Film filmBaru = Film(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
-      judul: judul,
-      genre: _genreTerpilih.value,
-      rating: _rating.value,
-      tglTonton: _tglTonton.value,
-      catatan: _catatanController.text.trim(),
-    );
-
-    Get.back<void>();
-    await _c.tambahFilm(filmBaru);
+    if (_isEdit) {
+      final Film updated = widget.film!.copyWith(
+        judul: judul,
+        genre: _genreTerpilih.value,
+        rating: _rating.value,
+        tglTonton: _tglTonton.value,
+        catatan: _catatanController.text.trim(),
+        lokasiAlamat: _lokasiAlamat.value,
+        lokasiLat: _lokasiLat.value,
+        lokasiLng: _lokasiLng.value,
+      );
+      Navigator.pop(context);
+      await _c.updateFilm(updated);
+    } else {
+      final Film filmBaru = Film(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        judul: judul,
+        genre: _genreTerpilih.value,
+        rating: _rating.value,
+        tglTonton: _tglTonton.value,
+        catatan: _catatanController.text.trim(),
+        lokasiAlamat: _lokasiAlamat.value,
+        lokasiLat: _lokasiLat.value,
+        lokasiLng: _lokasiLng.value,
+      );
+      Navigator.pop(context);
+      await _c.tambahFilm(filmBaru);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Tambah Film Baru'),
-      content: SizedBox(
-        width: double.maxFinite,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 1. TextField Judul + Validasi inline
-              Obx(
-                () => TextField(
-                  controller: _judulController,
-                  onChanged: (_) {
-                    if (_errorJudul.value != null &&
-                        _judulController.text.trim().length >= 2) {
-                      _errorJudul.value = null;
-                    }
-                  },
-                  decoration: InputDecoration(
-                    labelText: 'Judul Film',
-                    hintText: 'Contoh: Inception',
-                    errorText: _errorJudul.value,
-                    border: const OutlineInputBorder(),
-                  ),
+    final double bottomInset = MediaQuery.of(context).viewInsets.bottom;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + bottomInset),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade400,
+                  borderRadius: BorderRadius.circular(4),
                 ),
               ),
-              const SizedBox(height: 12),
+            ),
+            Text(
+              _isEdit ? 'Edit Film' : 'Tambah Film Baru',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 16),
 
-              // 2. TextField Catatan (maxLines: 3)
-              TextField(
-                controller: _catatanController,
-                maxLines: 3,
+            // 1. TextField Judul + Validasi inline
+            Obx(
+              () => TextField(
+                controller: _judulController,
+                onChanged: (_) {
+                  if (_errorJudul.value != null &&
+                      _judulController.text.trim().length >= 2) {
+                    _errorJudul.value = null;
+                  }
+                },
+                decoration: InputDecoration(
+                  labelText: 'Judul Film',
+                  hintText: 'Contoh: Inception',
+                  errorText: _errorJudul.value,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // 2. TextField Catatan (maxLines: 3)
+            TextField(
+              controller: _catatanController,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Catatan',
+                hintText: 'Tulis ulasan singkat atau kesan Anda...',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // 3. Dropdown Genre (5 pilihan)
+            Obx(
+              () => InputDecorator(
                 decoration: const InputDecoration(
-                  labelText: 'Catatan',
-                  hintText: 'Tulis ulasan singkat atau kesan Anda...',
+                  labelText: 'Genre',
                   border: OutlineInputBorder(),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: _genreTerpilih.value,
+                    isExpanded: true,
+                    items: FilmController.daftarGenre
+                        .map(
+                          (genre) => DropdownMenuItem<String>(
+                            value: genre,
+                            child: Text(genre),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (value) {
+                      if (value != null) _genreTerpilih.value = value;
+                    },
+                  ),
                 ),
               ),
-              const SizedBox(height: 12),
+            ),
+            const SizedBox(height: 12),
 
-              // 3. Dropdown Genre (5 pilihan)
-              Obx(
-                () => InputDecorator(
-                  decoration: const InputDecoration(
-                    labelText: 'Genre',
-                    border: OutlineInputBorder(),
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 4,
-                    ),
+            // 4. Slider Rating (0.0 - 10.0, step 0.5, divisions 20)
+            Obx(
+              () => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Rating',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        '${_rating.value.toStringAsFixed(1)} / 10.0',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ],
                   ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      value: _genreTerpilih.value,
-                      isExpanded: true,
-                      items: FilmController.daftarGenre
-                          .map(
-                            (genre) => DropdownMenuItem<String>(
-                              value: genre,
-                              child: Text(genre),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (value) {
-                        if (value != null) _genreTerpilih.value = value;
-                      },
-                    ),
+                  Slider(
+                    value: _rating.value,
+                    min: 0.0,
+                    max: 10.0,
+                    divisions: 20,
+                    label: _rating.value.toStringAsFixed(1),
+                    onChanged: (val) => _rating.value = val,
                   ),
-                ),
+                ],
               ),
-              const SizedBox(height: 12),
+            ),
+            const SizedBox(height: 4),
 
-              // 4. Slider Rating (0.0 - 10.0, step 0.5, divisions 20)
-              Obx(
-                () => Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Rating',
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        Text(
-                          '${_rating.value.toStringAsFixed(1)} / 10.0',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ],
-                    ),
-                    Slider(
-                      value: _rating.value,
-                      min: 0.0,
-                      max: 10.0,
-                      divisions: 20,
-                      label: _rating.value.toStringAsFixed(1),
-                      onChanged: (val) => _rating.value = val,
-                    ),
-                  ],
+            // 5. DatePicker Tanggal Tonton
+            Obx(
+              () => ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.calendar_today),
+                title: const Text('Tanggal Tonton'),
+                subtitle: Text(FilmController.formatTanggal(_tglTonton.value)),
+                trailing: OutlinedButton(
+                  onPressed: _pilihTanggal,
+                  child: const Text('Pilih'),
                 ),
               ),
-              const SizedBox(height: 4),
+            ),
 
-              // 5. DatePicker Tanggal Tonton (default hari ini)
-              Obx(
-                () => ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.calendar_today),
-                  title: const Text('Tanggal Tonton'),
-                  subtitle: Text(
-                    FilmController.formatTanggal(_tglTonton.value),
-                  ),
-                  trailing: OutlinedButton(
-                    onPressed: _pilihTanggal,
-                    child: const Text('Pilih'),
-                  ),
+            // 6. Lokasi Nonton (OpenStreetMap Soal 4 terhubung ke SQLite Soal 1)
+            Obx(
+              () => ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.location_on_outlined),
+                title: const Text('Lokasi Nonton'),
+                subtitle: Text(
+                  _lokasiAlamat.value ?? 'Belum dipilih (opsional)',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: OutlinedButton.icon(
+                  onPressed: _pilihLokasiPeta,
+                  icon: const Icon(Icons.map_outlined, size: 18),
+                  label: const Text('Peta'),
                 ),
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 16),
+
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('BATAL'),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: _simpanFilm,
+                  child: Text(_isEdit ? 'PERBARUI' : 'SIMPAN'),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Get.back<void>(),
-          child: const Text('BATAL'),
-        ),
-        FilledButton(onPressed: _simpanFilm, child: const Text('SIMPAN')),
-      ],
     );
   }
 }
